@@ -57,6 +57,7 @@ This is a DPoS Monitoring Tool for Multiple Delegates Across Multiple Networks.
 ### 1.4
 
 - API requests are retried (3 attempts, 10 second timeout each, 2 and 4 second waits in between) on timeouts, connection errors, 5xx/429 responses and invalid JSON; the settings are at the top of `delcheck.py`
+- 502/503/504 gateway errors (the API's load balancer reaching a backend that is down) get up to 5 extra quick retries of their own (0.3, 1, 2, 3 and 5 seconds apart), a 429 waits out a short `Retry-After`, and no retry starts more than 45 seconds into a run, so runs never overlap
 - failure reasons are more specific (e.g. `HTTP 502`, `timeout`), and non-retryable HTTP errors such as 404 are reported as failed requests instead of an `unexpected KeyError`
 
 ### 1.3

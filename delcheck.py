@@ -14,6 +14,12 @@ ERROR_ALERT_AFTER = 3 # consecutive failed runs before an API error alert is sen
 API_ATTEMPTS = 3 # tries per API request before giving up
 API_TIMEOUT = 10 # seconds per attempt
 API_RETRY_DELAY = 2 # seconds to wait before the 2nd attempt, doubled before the 3rd (waits grow with each retry)
+# 502/503/504 come at once from the load balancer in front of the API when it picks a backend that is down
+# (2026-12-16: about 1 in 4 requests on api.ark.io). The next try usually reaches a working one, so these
+# get more, quicker retries of their own instead of counting against API_ATTEMPTS.
+GATEWAY_DELAYS = [0.3, 1, 2, 3, 5] # seconds before each extra try after a 502/503/504
+MAX_RETRY_AFTER = 10 # longest 429 Retry-After (seconds) that is waited out; longer ones give up for this run
+RUN_DEADLINE = 45 # seconds after start when no new retry is begun, so a run ends before the next cron minute
 heartbeat_url = globals().get('heartbeat_url', '') # optional, set in config.py
 
 # Functions
@@ -55,13 +61,21 @@ async def heartbeat():
 
 async def api_get(url):
 
-    # Retries transient failures (timeouts, connection errors, 5xx, 429, bad JSON) with a growing delay.
+    # Retries transient failures with a growing delay: timeouts, connection errors, 500, 429 and bad JSON
+    # use API_ATTEMPTS; gateway errors (502/503/504) are retried quickly on their own schedule (GATEWAY_DELAYS).
     # Returns the parsed JSON, or a short reason string once every attempt has failed.
     reason = 'error'
+    attempts = 0 # tries counted against API_ATTEMPTS
+    gateway = 0 # gateway retries used
+    delay = 0
 
-    for attempt in range(API_ATTEMPTS):
-        if attempt:
-            await asyncio.sleep(API_RETRY_DELAY * attempt)
+    while True:
+        if delay:
+            if time.monotonic() + delay > started + RUN_DEADLINE:
+                return reason + ', out of time'
+            await asyncio.sleep(delay)
+
+        retry_after = None
 
         try:
             timeout = aiohttp.ClientTimeout(total=API_TIMEOUT)
@@ -70,7 +84,12 @@ async def api_get(url):
                     if resp.status == 200:
                         return await resp.json()
                     reason = 'HTTP ' + str(resp.status)
-                    if resp.status < 500 and resp.status != 429:
+                    if resp.status == 429:
+                        try:
+                            retry_after = float(resp.headers.get('Retry-After', ''))
+                        except ValueError:
+                            retry_after = None
+                    elif resp.status < 500:
                         return reason # other client errors (e.g. 404) won't fix themselves
 
         except asyncio.TimeoutError:
@@ -79,7 +98,21 @@ async def api_get(url):
         except Exception:
             reason = 'error'
 
-    return reason
+        if reason in ('HTTP 502', 'HTTP 503', 'HTTP 504') and gateway < len(GATEWAY_DELAYS):
+            delay = GATEWAY_DELAYS[gateway]
+            gateway += 1
+            continue
+
+        attempts += 1
+        if attempts >= API_ATTEMPTS:
+            return reason
+
+        if retry_after is not None:
+            if retry_after > MAX_RETRY_AFTER:
+                return reason + ', retry after ' + str(round(retry_after)) + 's'
+            delay = max(retry_after, API_RETRY_DELAY * attempts)
+        else:
+            delay = API_RETRY_DELAY * attempts
 
 def write_json(path,data):
 
@@ -280,4 +313,5 @@ for network in delegates:
             savedState[network][delegate] = 'clean'
 
 # Async Loop
+started = time.monotonic()
 asyncio.run(main())
