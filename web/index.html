@@ -50,9 +50,9 @@ footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
 .price .c{font-size:12px;font-variant-numeric:tabular-nums}
 .price .c.up{color:var(--ok)}
 .price .c.down{color:var(--bad)}
-/* headers and the badge columns (Forging, State) are centered; on phones the cards have their own layout */
+/* everything but the Network, Delegate and Last Block values is centered; on phones the cards have their own layout */
 @media (min-width:641px){
-  th,td:nth-child(4),td:nth-child(6){text-align:center}
+  th,td:nth-child(3),td:nth-child(4),td:nth-child(6),td:nth-child(7){text-align:center}
   /* as wide as its contents, so the columns don't stretch to fill the page */
   .wrap{width:fit-content;max-width:100%;margin:0 auto}
 }
@@ -136,7 +136,7 @@ function agoText(ts){
 const COLS = [
   {label:'Network',    val: r => r.network},
   {label:'Delegate',   val: r => r.delegate},
-  {label:'Rank',       val: r => r.rank},
+  {label:'Rank',       val: r => r.rank, fmt: v => String(v).padStart(2, '0')},
   {label:'Forging',    val: r => r.forging == null ? null : (r.forging ? 'yes' : 'no')},
   {label:'Last Block', val: r => r.last_block, key: r => r.last_block == null ? null : -r.last_block, fmt: agoText, age: true},
   {label:'State',      val: r => r.state},
