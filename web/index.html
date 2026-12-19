@@ -136,7 +136,7 @@ function agoText(ts){
 const COLS = [
   {label:'Network',    val: r => r.network},
   {label:'Delegate',   val: r => r.delegate},
-  {label:'Rank',       val: r => r.rank, fmt: v => String(v).padStart(2, '0')},
+  {label:'Rank',       val: r => r.rank, fmt: v => String(v).padStart(2, '\u2007')},   /* a digit-wide space, so 1-9 line up with 10-99 */
   {label:'Forging',    val: r => r.forging == null ? null : (r.forging ? 'yes' : 'no')},
   {label:'Last Block', val: r => r.last_block, key: r => r.last_block == null ? null : -r.last_block, fmt: agoText, age: true},
   {label:'State',      val: r => r.state},
