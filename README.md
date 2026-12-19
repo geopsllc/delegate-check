@@ -7,11 +7,11 @@ Basic install:
 git clone https://github.com/geopsllc/delegate-check
 cd delegate-check
 bash install.sh
-nano config.py
+nano config.ini
 ```
-- `install.sh` installs the dependencies and creates `config.py` from `config.example.py`
-- change config.py to your liking
-- `config.py` and `web/local.js` are git-ignored, so `git pull` never touches your settings; new options show up in `config.example.py`
+- `install.sh` installs the dependencies and creates `config.ini` from `config.example.ini`
+- in `config.ini`, list your delegate names per network; everything else is optional
+- `config.ini` and `web/local.js` are git-ignored, so `git pull` never touches your settings; new options show up in `config.example.ini`
 - optional: copy `web/local.example.js` to `web/local.js` to set a CoinGecko or LiveCoinWatch API key for the dashboard (without one, prices come from keyless CoinGecko)
 - test the script in cli mode by running ```python3 delcheck.py```
 
@@ -23,14 +23,31 @@ Frontend setup:
 ## General
 
 This is a DPoS Monitoring Tool for Multiple Delegates Across Multiple Networks.
-- Supports Core v2+.
+- Supports ARK Core v2+, Mainsail and IceRoot networks. Built in: `Ark`, `tArk` (Mainsail testnet) and `tRoot` (IceRoot testnet); add others, or your own node, under `[nodes]` in `config.ini`.
+- What kind of network it is, the number of seats, the block time, the round sizes and the token are read from the network's API, so there is nothing to change when they do.
+- "Missed" is the number of blocks a delegate missed in the last 24 hours, or "-" when it had no seat in that time. On IceRoot it is exact: the indexer records every missed turn. The other APIs don't, so there it is the number of completed rounds (those that take 24 hours) in which the delegate had a seat but no block; a miss goes unnoticed when the delegate forges on a second turn in the same round.
 - Requires Python 3.7 or above - native on Ubuntu 20.04.
 - The backend is async coded so most api calls are made almost simultaneously.
 - You can use it in cli mode or bring up a web interface that refreshes every 30 seconds. The backend writes `web/status.json` with raw values; the dashboard formats them (for example, "last block" ages are computed live in the browser) and warns when the data stops updating.
-- You can enable Discord webhook notifications (with an optional @mention) when a delegate misses a block, stops forging, or its API checks keep failing, plus a message when it recovers.
-- You can set `heartbeat_url` in config.py (e.g. a healthchecks.io ping URL) to get alerted when the script itself stops running.
+- You can set a Discord webhook for notifications (with an optional @mention) when a delegate misses a block, stops forging, or its API checks keep failing, plus a message when it recovers. Networks whose name starts with t or d (test networks) don't send any; change that with `quiet` in `config.ini`.
+- You can set a heartbeat address in `config.ini` (e.g. a healthchecks.io ping URL) to get alerted when the script itself stops running.
 
 ## Changelog
+### 2.0
+
+- added the Mainsail testnet (`tArk`) and the IceRoot testnet (`tRoot`); the ARK devnet is gone
+- seats, block times, round sizes and tokens come from the API instead of the config (`db` is gone)
+- new `config.ini`; an existing `config.py` is converted to it on the first run (without `DArk`) and is not used after that
+- no Discord notifications for networks whose name starts with t or d (`quiet` in `config.ini`)
+- "Missed" replaces the yield over 100 rounds (`missed` instead of `yield` in `status.json`); rounds without a seat don't count, and changes of the round size are handled
+- "forging" means the delegate has a seat in the current round; a delegate that just got its seat is no longer reported as missing a block
+- no price chips for test networks, whose coins have no price
+- fewer and smaller requests: connections are reused, and round members and blocks are cached in `cache.json` (safe to delete)
+
+### 1.9
+
+- 502/503/504 gateway errors (the API's load balancer reaching a backend that is down) get up to 5 extra quick retries of their own (0.3, 1, 2, 3 and 5 seconds apart), a 429 waits out a short `Retry-After`, and no retry starts more than 45 seconds into a run, so runs never overlap
+
 ### 1.8
 
 - price chips no longer include BTC by default; add BTC or any other coin (name + ticker) with `PRICE_COINS` in `web/local.js`
@@ -57,7 +74,6 @@ This is a DPoS Monitoring Tool for Multiple Delegates Across Multiple Networks.
 ### 1.4
 
 - API requests are retried (3 attempts, 10 second timeout each, 2 and 4 second waits in between) on timeouts, connection errors, 5xx/429 responses and invalid JSON; the settings are at the top of `delcheck.py`
-- 502/503/504 gateway errors (the API's load balancer reaching a backend that is down) get up to 5 extra quick retries of their own (0.3, 1, 2, 3 and 5 seconds apart), a 429 waits out a short `Retry-After`, and no retry starts more than 45 seconds into a run, so runs never overlap
 - failure reasons are more specific (e.g. `HTTP 502`, `timeout`), and non-retryable HTTP errors such as 404 are reported as failed requests instead of an `unexpected KeyError`
 
 ### 1.3

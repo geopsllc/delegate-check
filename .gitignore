@@ -1,9 +1,11 @@
-# Local configuration (copy from config.example.py / web/local.example.js)
+# Local configuration (copy from config.example.ini / web/local.example.js)
+config.ini
 config.py
 web/local.js
 
 # Generated at runtime
 __pycache__/
 state.json
+cache.json
 web/status.json
 *.tmp
