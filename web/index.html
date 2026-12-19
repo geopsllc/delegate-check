@@ -50,9 +50,9 @@ footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
 .price .c{font-size:12px;font-variant-numeric:tabular-nums}
 .price .c.up{color:var(--ok)}
 .price .c.down{color:var(--bad)}
-/* badge columns (Forging, State) are centered under their headers; on phones the cards have their own layout */
+/* headers and the badge columns (Forging, State) are centered; on phones the cards have their own layout */
 @media (min-width:641px){
-  th:nth-child(4),td:nth-child(4),th:nth-child(6),td:nth-child(6){text-align:center}
+  th,td:nth-child(4),td:nth-child(6){text-align:center}
   /* as wide as its contents, so the columns don't stretch to fill the page */
   .wrap{width:fit-content;max-width:100%;margin:0 auto}
 }
