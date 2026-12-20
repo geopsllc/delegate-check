@@ -65,27 +65,29 @@ footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
   .prices{gap:6px;margin-bottom:14px}
   .price{flex:1 1 calc(25% - 6px);min-width:0;padding:8px 4px}
   .price .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .wrap{background:none;border:0;border-radius:0;overflow:visible}
+  .wrap{overflow:hidden}
   table,tbody,tr,td{display:block;width:100%;min-width:0}
   thead{display:none}
-  /* card: title row (network, delegate, state), then a row of small stats */
-  tr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:15px 16px}
-  tr::before{content:"";order:4;flex:0 0 100%;height:0}
-  td{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:auto;min-width:0;overflow:hidden;border:0;padding:0;white-space:nowrap;text-align:left}
-  td::before{content:attr(data-label);color:var(--muted);font-size:12px;line-height:1.2}
-  td:nth-child(1),td:nth-child(2),td:nth-child(6){flex-direction:row;align-items:center}
-  td:nth-child(1)::before,td:nth-child(2)::before,td:nth-child(6)::before{display:none}
-  /* network: fixed width (fits a name like "monolythium", about 102px) so every delegate name starts at the same x; longer names get an ellipsis */
-  td:nth-child(1){order:1;flex:0 0 7em;display:block;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-weight:600;font-size:16px}
-  td:nth-child(2){order:2;flex:1 1 0;min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:17px}
+  /* one list, two lines per delegate: network, delegate, state, then the small stats with their labels beside them */
+  tr{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;border-bottom:1px solid var(--line);padding:8px 12px}
+  tbody tr:last-child{border-bottom:0}
+  tr::before{content:"";order:4;flex:0 0 100%;height:0;margin-top:-3px}
+  td{width:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;border:0;padding:0;white-space:nowrap;text-align:left;font-size:13px;line-height:1.4}
+  /* network: fixed width (fits a name like "monolythium") so every delegate name starts at the same x; longer names get an ellipsis */
+  td:nth-child(1){order:1;flex:0 0 7em;color:var(--muted);font-weight:600;font-size:15px}
+  td:nth-child(2){order:2;flex:1 1 0;font-weight:600;font-size:16px}
   td:nth-child(6){order:3;flex:0 0 auto}
-  /* fixed proportions so the stat columns line up from card to card (100% minus the three 8px gaps) */
-  td:nth-child(3){order:5;flex:0 0 calc((100% - 24px) * .14)}
-  td:nth-child(4){order:6;flex:0 0 calc((100% - 24px) * .21)}
-  td:nth-child(7){order:7;flex:0 0 calc((100% - 24px) * .19)}
-  td:nth-child(5){order:8;flex:0 0 calc((100% - 24px) * .46)}
-  tbody tr:hover{background:var(--surface)}
+  td:nth-child(6) .badge{padding:0 8px;font-size:12px}
+  /* fixed proportions so the stats line up from row to row (100% minus the three 8px gaps) */
+  td:nth-child(3){order:5;flex:0 0 calc((100% - 24px) * .18)}
+  td:nth-child(4){order:6;flex:0 0 calc((100% - 24px) * .26)}
+  td:nth-child(7){order:7;flex:0 0 auto;min-width:calc((100% - 24px) * .22)}   /* grows, so the count is never cut off */
+  td:nth-child(5){order:8;flex:1 1 0;text-align:right}
+  td:nth-child(3)::before,td:nth-child(4)::before,td:nth-child(7)::before{content:attr(data-label) " ";color:var(--muted)}
+  td:nth-child(4) .badge,td:nth-child(7) .badge{padding:0;background:none;font-size:inherit}
+  tbody tr:hover{background:none}
 }
+@media (max-width:350px){td:nth-child(n+3){font-size:11px}}
 </style>
 </head>
 <body>
