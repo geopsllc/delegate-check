@@ -69,21 +69,21 @@ footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
   table,tbody,tr,td{display:block;width:100%;min-width:0}
   thead{display:none}
   /* one list, two lines per delegate: network, delegate, state, then the small stats with their labels beside them */
-  tr{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;border-bottom:1px solid var(--line);padding:8px 12px}
+  tr{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;border-bottom:1px solid var(--line);padding:8px 12px}
   tbody tr:last-child{border-bottom:0}
   tr::before{content:"";order:4;flex:0 0 100%;height:0;margin-top:-3px}
-  td{width:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;border:0;padding:0;white-space:nowrap;text-align:left;font-size:clamp(13px,3.7vw,15px);line-height:1.4}
+  td{width:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;border:0;padding:0;white-space:nowrap;text-align:left;font-size:clamp(12.5px,3.6vw,15px);line-height:1.4}
   /* network: fixed width (fits a name like "monolythium") so every delegate name starts at the same x; longer names get an ellipsis */
   td:nth-child(1){order:1;flex:0 0 7em;color:var(--muted);font-weight:600;font-size:15px}
   td:nth-child(2){order:2;flex:1 1 0;font-weight:600;font-size:16px}
   td:nth-child(6){order:3;flex:0 0 auto}
   td:nth-child(6) .badge{padding:0 8px;font-size:12px}
-  /* fixed proportions so the stats line up from row to row (100% minus the three 8px gaps) */
-  td:nth-child(3){order:5;flex:0 0 calc((100% - 24px) * .18)}
-  td:nth-child(4){order:6;flex:0 0 calc((100% - 24px) * .26)}
-  td:nth-child(7){order:7;flex:0 0 auto;min-width:calc((100% - 24px) * .22)}   /* grows, so the count is never cut off */
+  /* fixed proportions so the stats line up from row to row (100% minus the three 6px gaps) */
+  td:nth-child(3){order:5;flex:0 0 calc((100% - 18px) * .187)}
+  td:nth-child(4){order:6;flex:0 0 calc((100% - 18px) * .262)}
+  td:nth-child(7){order:7;flex:0 0 auto;min-width:calc((100% - 18px) * .205)}   /* grows, so the count is never cut off */
   td:nth-child(5){order:8;flex:1 1 0;text-align:right}
-  td:nth-child(3)::before,td:nth-child(4)::before,td:nth-child(7)::before{content:attr(data-label) " ";color:var(--muted)}
+  td:nth-child(3)::before,td:nth-child(4)::before,td:nth-child(7)::before{content:attr(data-label) ": ";color:var(--muted)}
   td:nth-child(4) .badge,td:nth-child(7) .badge{padding:0;background:none;font-size:inherit}
   tbody tr:hover{background:none}
 }
