@@ -42,6 +42,7 @@ This is a DPoS Monitoring Tool for Multiple Delegates Across Multiple Networks.
 - "Missed" replaces the yield over 100 rounds (`missed` instead of `yield` in `status.json`); rounds without a seat don't count, and changes of the round size are handled
 - "forging" means the delegate has a seat in the current round; a delegate that just got its seat is no longer reported as missing a block
 - no price chips for test networks, whose coins have no price
+- price chips appear at once with the last known prices (dimmed when older than 30 minutes) until fresh ones arrive; a failed price request is retried after 1, 2, 4, ... seconds, and with LiveCoinWatch, CoinGecko fills in while it is slow or failing
 - fewer and smaller requests: connections are reused, and round members and blocks are cached in `cache.json` (safe to delete)
 
 ### 1.9

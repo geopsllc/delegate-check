@@ -50,6 +50,7 @@ footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
 .price .c{font-size:12px;font-variant-numeric:tabular-nums}
 .price .c.up{color:var(--ok)}
 .price .c.down{color:var(--bad)}
+.prices.old{opacity:.55}   /* saved prices from an earlier visit, until fresh ones arrive */
 /* everything but the Network, Delegate and Last Block values is centered; on phones the cards have their own layout */
 @media (min-width:641px){
   th,td:nth-child(3),td:nth-child(4),td:nth-child(6),td:nth-child(7){text-align:center}
@@ -111,6 +112,9 @@ footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
 const STATUS_URL = 'status.json';   // written by delcheck.py, relative to this page
 const REFRESH_MS = 30000;        // refresh every 30 seconds
 const FETCH_TIMEOUT_MS = 10000;  // treat the server as unreachable after this long
+const STAND_IN_MS = 1500;        // ask the other price provider when the chosen one takes longer than this
+const STAND_IN_AGE_MS = 300000;  // ... unless the prices shown are newer than this
+const PRICE_RETRY_SECS = [1, 2, 4, 8, 15, 30, 30];   // waits before each retry of a failed price request
 const TICK_MS = 15000;           // update the "X ago" text and the stale check every 15 seconds
 const STALE_SECS = 180;          // warn when the backend hasn't written new data for this long
 /* Optional settings from web/local.js (see local.example.js). With nothing set, prices come from keyless CoinGecko. */
@@ -118,7 +122,7 @@ const CG_API_KEY  = window.CG_API_KEY  || '';   // CoinGecko Demo key
 const LCW_API_KEY = window.LCW_API_KEY || '';   // LiveCoinWatch key
 const PRICE_SYMBOLS = window.PRICE_SYMBOLS || {}; // LiveCoinWatch ticker overrides, e.g. {monolythium: 'LYTH'}
 const PRICE_COINS = Array.isArray(window.PRICE_COINS) ? window.PRICE_COINS : []; // extra coins, e.g. [{name: 'Bitcoin', ticker: 'BTC'}]
-let priceCoins = [], prices = {}, lastPriceFetch = 0, priceTimer = null;
+let priceCoins = [], prices = {}, lastPriceFetch = 0, pricesAt = 0, priceTimer = null, priceRetry = null, priceBusy = false, standInBusy = false;
 const $ = id => document.getElementById(id);
 
 let rows = [], networks = null, prev = new Map();
@@ -167,7 +171,7 @@ async function load(){
     fetchErr = null;
     refreshLive();
     render();
-    if (!priceTimer){ priceTimer = setInterval(loadPrices, PRICE_REFRESH_MS); loadPrices(); }
+    if (!priceTimer){ priceTimer = setInterval(() => loadPrices(), PRICE_REFRESH_MS); loadPrices(); }
   } catch (e){
     fetchErr = e.message;
     refreshLive();
@@ -303,24 +307,30 @@ function pickProvider(){
   if (want === 'livecoinwatch' || !want) return LCW_API_KEY ? 'livecoinwatch' : 'coingecko';
   return 'coingecko';
 }
-const PROVIDER_ID = pickProvider(), PROVIDER = PROVIDERS[PROVIDER_ID];
+const PROVIDER_ID = pickProvider();
+/* The other provider stands in while the chosen one is slow or failing: CoinGecko works without a key, LiveCoinWatch only with one */
+const STAND_IN_ID = PROVIDER_ID === 'livecoinwatch' ? 'coingecko' : LCW_API_KEY ? 'livecoinwatch' : null;
 /* How often prices refresh: every 5 minutes for CoinGecko (a free Demo key is capped at 10,000 calls a month), every
    minute for LiveCoinWatch (10,000 requests a day). Override with window.PRICE_REFRESH_SECS in web/local.js (minimum 10). */
 const PRICE_REFRESH_MS = Math.max(10, +window.PRICE_REFRESH_SECS || (PROVIDER_ID === 'livecoinwatch' ? 60 : 300)) * 1000;
-{
+function showCredit(id){
   const a = document.createElement('a');
-  a.href = PROVIDER.url; a.textContent = PROVIDER.name; a.style.color = 'inherit';
-  $('credit').append('Prices by ', a);
+  a.href = PROVIDERS[id].url; a.textContent = PROVIDERS[id].name; a.style.color = 'inherit';
+  $('credit').replaceChildren('Prices by ', a);
 }
+showCredit(PROVIDER_ID);
 
 /* Keep the last prices in the browser so the chips show immediately on page load (and while a slow API call is
-   still running); they're replaced as soon as fresh prices arrive. Cached prices older than 30 minutes are ignored. */
-const CACHE_KEY = 'delegate-prices:' + PROVIDER_ID, CACHE_MAX_AGE_MS = 1800000;
+   still running); they're replaced as soon as fresh prices arrive. Older than 30 minutes, they are dimmed until then. */
+const CACHE_KEY = 'delegate-prices', CACHE_FRESH_MS = 1800000;
 function saveCache(){ try{ localStorage.setItem(CACHE_KEY, JSON.stringify({t: Date.now(), coins: priceCoins, prices})); } catch (e){} }
 (function showCached(){
   try{
     const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-    if (c && Array.isArray(c.coins) && c.prices && Date.now() - c.t < CACHE_MAX_AGE_MS){ priceCoins = c.coins; prices = c.prices; renderPrices(); }
+    if (c && Array.isArray(c.coins) && c.prices){
+      priceCoins = c.coins; prices = c.prices; pricesAt = c.t; renderPrices();
+      if (!(Date.now() - c.t < CACHE_FRESH_MS)){ $('prices').classList.add('old'); $('prices').title = 'Prices from ' + new Date(c.t).toLocaleString(); }
+    }
   } catch (e){}
 })();
 
@@ -345,19 +355,48 @@ function coinList(){
   return list;
 }
 
-async function loadPrices(retry){
-  if (document.hidden) return;   // don't spend API calls on a background tab; the visibility handler catches up
+async function fetchPrices(provider, coins){
+  const fresh = await PROVIDERS[provider].fetch(coins);
+  if (!Object.keys(fresh).length) throw new Error('No prices');
+  return fresh;
+}
+
+function showPrices(provider, coins, fresh){
+  /* the stand-in may not know every coin: keep the last prices of those, and the dimming if they were old */
+  const complete = provider === PROVIDER_ID || coins.every(c => fresh[c.id] || !prices[c.id]);
+  prices = complete ? fresh : {...prices, ...fresh};
+  priceCoins = coins;
+  showCredit(provider);
+  if (complete){ pricesAt = Date.now(); saveCache(); $('prices').classList.remove('old'); $('prices').title = ''; }
+  renderPrices();
+}
+
+async function loadPrices(attempt = 0){
+  if (priceBusy || document.hidden) return;   // don't spend API calls on a background tab; the visibility handler catches up
+  clearTimeout(priceRetry);
   const coins = coinList();
   if (!coins.length){ prices = {}; priceCoins = []; renderPrices(); return; }
+  let done = false, asked = false;
+  const standIn = async () => {
+    if (!STAND_IN_ID || asked || standInBusy || Date.now() - pricesAt < STAND_IN_AGE_MS) return;
+    asked = standInBusy = true;
+    const before = lastPriceFetch;
+    try{
+      const fresh = await fetchPrices(STAND_IN_ID, coins);
+      if (!done && lastPriceFetch === before) showPrices(STAND_IN_ID, coins, fresh);   // unless the chosen one answered meanwhile
+    } catch (e){} finally { standInBusy = false; }
+  };
+  const slow = setTimeout(standIn, STAND_IN_MS);
+  priceBusy = true;
   try{
-    prices = await PROVIDER.fetch(coins);
-    priceCoins = coins;
+    const fresh = await fetchPrices(PROVIDER_ID, coins);
+    done = true;
     lastPriceFetch = Date.now();
-    saveCache();
-  } catch (e){   /* keep showing the last prices, if any, and try once more shortly */
-    if (retry !== true) setTimeout(() => loadPrices(true), 3000);
-  }
-  renderPrices();
+    showPrices(PROVIDER_ID, coins, fresh);
+  } catch (e){   /* keep showing the last prices, if any, and try again shortly; after the last retry the regular refresh takes over */
+    standIn();
+    if (attempt < PRICE_RETRY_SECS.length) priceRetry = setTimeout(loadPrices, PRICE_RETRY_SECS[attempt] * 1000, attempt + 1);
+  } finally { clearTimeout(slow); priceBusy = false; }
 }
 
 /* Show about three significant digits, never more than needed: $100 and up gets no decimals (BTC, ETH),
