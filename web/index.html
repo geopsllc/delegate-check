@@ -21,9 +21,8 @@ h1{margin:0;font-size:28px;letter-spacing:-.02em}
 .live{display:contents;font-size:14px;color:var(--muted)}
 .live span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
-.live.ok .dot{background:var(--ok);animation:pulse 2s infinite}
+.live.ok .dot{background:var(--ok)}   /* no endless animation: it makes the browser redraw the page at every screen refresh */
 .live.err .dot{background:var(--bad)}
-@keyframes pulse{50%{box-shadow:0 0 0 5px transparent;opacity:.6}}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wrap{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
 table{border-collapse:collapse;width:100%;min-width:640px}
@@ -34,7 +33,7 @@ th[aria-sort=descending]::after{content:" ▼";font-size:10px}
 td{border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover{background:rgba(255,255,255,.04)}
-td.flash{animation:flash 2.4s ease-out}
+td.flash{animation:flash 2.4s steps(8)}
 @keyframes flash{from{background:var(--flash)}}
 .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600}
 .badge.ok{background:var(--ok-bg);color:var(--ok)}
@@ -125,7 +124,7 @@ const PRICE_COINS = Array.isArray(window.PRICE_COINS) ? window.PRICE_COINS : [];
 let priceCoins = [], prices = {}, lastPriceFetch = 0, pricesAt = 0, priceTimer = null, priceRetry = null, priceBusy = false, standInBusy = false;
 const $ = id => document.getElementById(id);
 
-let rows = [], networks = null, prev = new Map();
+let rows = [], networks = null, prev = new Map(), shown = null;
 let sortCol = -1, sortDir = 1;
 let updatedAt = null, lastOk = null, fetchErr = null, inflight = false;
 
@@ -169,13 +168,16 @@ async function load(){
     updatedAt = data.updated_at;
     lastOk = new Date();
     fetchErr = null;
-    refreshLive();
-    render();
+    /* rebuild the table only when something changed; the ages are kept current by tick() */
+    const now = JSON.stringify(rows);
+    if (now !== shown){ render(); shown = now; }
+    tick();
     if (!priceTimer){ priceTimer = setInterval(() => loadPrices(), PRICE_REFRESH_MS); loadPrices(); }
   } catch (e){
     fetchErr = e.message;
     refreshLive();
     if (!rows.length){
+      shown = null;
       $('wrap').innerHTML = '';
       const m = document.createElement('div');
       m.className = 'msg error';
@@ -203,7 +205,10 @@ function refreshLive(){
 }
 
 function tick(){
-  document.querySelectorAll('td[data-ts]').forEach(td => { td.textContent = agoText(+td.dataset.ts); });
+  document.querySelectorAll('td[data-ts]').forEach(td => {
+    const text = agoText(+td.dataset.ts);
+    if (td.textContent !== text) td.textContent = text;
+  });
   refreshLive();
 }
 
